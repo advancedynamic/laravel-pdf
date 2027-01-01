@@ -6,6 +6,7 @@ namespace PdfLib\Laravel;
 
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
+use PdfLib\Page\PageSize;
 use PdfLib\Document\PdfDocument;
 use PdfLib\Export\Docx\PdfToDocxConverter;
 use PdfLib\Export\Xlsx\PdfToXlsxConverter;
@@ -79,6 +80,76 @@ class PdfManager
     }
 
     // =========================================================================
+    // Views and HTML
+    // =========================================================================
+
+    /**
+     * Start a PDF from HTML with the settings of config/pdf.php.
+     */
+    public function html(): HtmlPdf
+    {
+        $config = $this->config['html'] ?? [];
+        $disk = $this->config['disk'] ?? null;
+
+        return new HtmlPdf(is_array($config) ? $config : [], is_string($disk) ? $disk : null);
+    }
+
+    /**
+     * Make a PDF from a Blade view.
+     *
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $mergeData
+     */
+    public function loadView(string $view, array $data = [], array $mergeData = [], ?string $encoding = null): HtmlPdf
+    {
+        return $this->html()->loadView($view, $data, $mergeData, $encoding);
+    }
+
+    /**
+     * Make a PDF from HTML.
+     */
+    public function loadHTML(string $html, ?string $encoding = null): HtmlPdf
+    {
+        return $this->html()->loadHTML($html, $encoding);
+    }
+
+    /**
+     * Make a PDF from a local HTML file.
+     */
+    public function loadFile(string $file): HtmlPdf
+    {
+        return $this->html()->loadFile($file);
+    }
+
+    /**
+     * Start a PDF from HTML with a paper size.
+     *
+     * @param string|array<array-key, mixed>|PageSize $paper
+     */
+    public function setPaper(string|array|PageSize $paper, ?string $orientation = null): HtmlPdf
+    {
+        return $this->html()->setPaper($paper, $orientation);
+    }
+
+    /**
+     * Start a PDF from HTML with options.
+     *
+     * @param string|array<string, mixed> $option
+     */
+    public function setOption(string|array $option, mixed $value = null): HtmlPdf
+    {
+        return $this->html()->setOption($option, $value);
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    public function setOptions(array $options): HtmlPdf
+    {
+        return $this->html()->setOptions($options);
+    }
+
+    // =========================================================================
     // Loading PDFs
     // =========================================================================
 
@@ -103,70 +174,35 @@ class PdfManager
      */
     public function parseFromDisk(string $path, ?string $disk = null): PdfParser
     {
-        $disk = $disk ?? $this->config['disk'] ?? config('filesystems.default');
-        $content = Storage::disk($disk)->get($path);
-
-        if ($content === null) {
-            throw new \RuntimeException("Could not read PDF from disk: {$path}");
-        }
-
-        return PdfParser::parseString($content);
+        return PdfParser::parseString($this->readFromDisk($path, $disk));
     }
 
     /**
-     * Load a PDF from a file path (alias for backwards compatibility).
+     * Load a PDF from a file path, with all of its pages.
      */
-    public function load(string $path): PdfDocument
+    public function load(string $path, #[\SensitiveParameter] ?string $password = null): PdfDocument
     {
-        $content = file_get_contents($path);
-
-        if ($content === false) {
-            throw new \RuntimeException("Could not read PDF file: {$path}");
-        }
-
-        return $this->loadContent($content);
+        return PdfDocument::load($path, $password);
     }
 
     /**
      * Load a PDF from a storage disk.
      */
-    public function loadFromDisk(string $path, ?string $disk = null): PdfDocument
-    {
-        $disk = $disk ?? $this->config['disk'] ?? config('filesystems.default');
-        $content = Storage::disk($disk)->get($path);
-
-        if ($content === null) {
-            throw new \RuntimeException("Could not read PDF from disk: {$path}");
-        }
-
-        return $this->loadContent($content);
+    public function loadFromDisk(
+        string $path,
+        ?string $disk = null,
+        #[\SensitiveParameter]
+        ?string $password = null,
+    ): PdfDocument {
+        return $this->loadContent($this->readFromDisk($path, $disk), $password);
     }
 
     /**
-     * Load a PDF from string content.
+     * Load a PDF from string content, with all of its pages.
      */
-    public function loadContent(string $content): PdfDocument
+    public function loadContent(string $content, #[\SensitiveParameter] ?string $password = null): PdfDocument
     {
-        $parser = PdfParser::parseString($content);
-
-        $pdf = PdfDocument::create();
-        $info = $parser->getInfo();
-        if ($info !== null) {
-            if ($info->has('Title')) {
-                $title = $info->get('Title');
-                if ($title !== null) {
-                    $pdf->setTitle((string) $title->getValue());
-                }
-            }
-            if ($info->has('Author')) {
-                $author = $info->get('Author');
-                if ($author !== null) {
-                    $pdf->setAuthor((string) $author->getValue());
-                }
-            }
-        }
-
-        return $pdf;
+        return PdfDocument::loadFromString($content, $password);
     }
 
     // =========================================================================
@@ -239,25 +275,27 @@ class PdfManager
      * @param string|PdfDocument $pdf PDF content or document
      * @param string $userPassword Password for opening the PDF
      * @param string|null $ownerPassword Password for full access (defaults to user password)
-     * @param string $method Encryption method: 'aes128', 'aes256', 'rc4'
+     * @param string $method Encryption method: 'aes256' or 'aes128'
      */
     public function encrypt(
         string|PdfDocument $pdf,
+        #[\SensitiveParameter]
         string $userPassword,
+        #[\SensitiveParameter]
         ?string $ownerPassword = null,
-        string $method = 'aes128'
+        string $method = 'aes256',
     ): string {
-        $content = $pdf instanceof PdfDocument ? $pdf->render() : $pdf;
-
-        $encryptor = $this->encryptor();
-        $encryptor->setUserPassword($userPassword);
-        $encryptor->setOwnerPassword($ownerPassword ?? $userPassword);
-
-        return match ($method) {
-            'aes256' => $encryptor->encryptAes256($content),
-            'rc4' => $encryptor->encryptRc4($content),
-            default => $encryptor->encryptAes128($content),
+        $mode = match ($method) {
+            'aes256' => Encryptor::AES_256,
+            'aes128' => Encryptor::AES_128,
+            default => throw new \InvalidArgumentException("Unknown encryption method: $method"),
         };
+
+        return $this->encryptor()
+            ->loadContent(self::getContent($pdf))
+            ->setPasswords($userPassword, $ownerPassword ?? $userPassword)
+            ->setEncryptionMode($mode)
+            ->encryptToString();
     }
 
     /**
@@ -265,9 +303,10 @@ class PdfManager
      */
     public function encryptAndDownload(
         string|PdfDocument $pdf,
+        #[\SensitiveParameter]
         string $userPassword,
         string $filename = 'encrypted.pdf',
-        string $method = 'aes128'
+        string $method = 'aes256',
     ): Response {
         $encrypted = $this->encrypt($pdf, $userPassword, null, $method);
         return $this->download($encrypted, $filename);
@@ -297,9 +336,9 @@ class PdfManager
         string|PdfDocument $pdf,
         string $certificatePath,
         string $certificatePassword,
-        array $options = []
+        array $options = [],
     ): string {
-        $content = $pdf instanceof PdfDocument ? $pdf->render() : $pdf;
+        $content = self::getContent($pdf);
 
         $signer = $this->signer();
         $signer->loadContent($content);
@@ -341,7 +380,7 @@ class PdfManager
      */
     public function multiSign(string|PdfDocument $pdf, array $signers): string
     {
-        $content = $pdf instanceof PdfDocument ? $pdf->render() : $pdf;
+        $content = self::getContent($pdf);
 
         return Signer::multiSignContent($content, $signers);
     }
@@ -355,7 +394,7 @@ class PdfManager
     public function multiSignAndDownload(
         string|PdfDocument $pdf,
         array $signers,
-        string $filename = 'signed.pdf'
+        string $filename = 'signed.pdf',
     ): Response {
         $signed = $this->multiSign($pdf, $signers);
         return $this->download($signed, $filename);
@@ -370,7 +409,7 @@ class PdfManager
      */
     public function formFiller(string $path): FormFiller
     {
-        return new FormFiller($path);
+        return FormFiller::load($path);
     }
 
     /**
@@ -378,9 +417,7 @@ class PdfManager
      */
     public function formFillerFromContent(string $content): FormFiller
     {
-        $filler = new FormFiller();
-        $filler->loadContent($content);
-        return $filler;
+        return FormFiller::loadContent($content);
     }
 
     /**
@@ -388,14 +425,7 @@ class PdfManager
      */
     public function formFillerFromDisk(string $path, ?string $disk = null): FormFiller
     {
-        $disk = $disk ?? $this->config['disk'] ?? config('filesystems.default');
-        $content = Storage::disk($disk)->get($path);
-
-        if ($content === null) {
-            throw new \RuntimeException("Could not read PDF from disk: {$path}");
-        }
-
-        return $this->formFillerFromContent($content);
+        return $this->formFillerFromContent($this->readFromDisk($path, $disk));
     }
 
     /**
@@ -416,9 +446,7 @@ class PdfManager
         $result = $filler->fill();
 
         if ($flatten) {
-            $flattener = new FormFlattener();
-            $flattener->loadContent($result);
-            return $flattener->flatten();
+            return FormFlattener::fromContent($result)->flattenAll()->getContent();
         }
 
         return $result;
@@ -431,8 +459,12 @@ class PdfManager
      */
     public function getFormFields(string $path): array
     {
-        $filler = $this->formFiller($path);
-        return $filler->getFields();
+        $fields = [];
+        foreach ($this->formParser($path)->getFields() as $field) {
+            $fields[$field->getName()] = $field->toArray();
+        }
+
+        return $fields;
     }
 
     // =========================================================================
@@ -460,14 +492,7 @@ class PdfManager
      */
     public function formParserFromDisk(string $path, ?string $disk = null): FormParser
     {
-        $disk = $disk ?? $this->config['disk'] ?? config('filesystems.default');
-        $content = Storage::disk($disk)->get($path);
-
-        if ($content === null) {
-            throw new \RuntimeException("Could not read PDF from disk: {$path}");
-        }
-
-        return FormParser::fromString($content);
+        return FormParser::fromString($this->readFromDisk($path, $disk));
     }
 
     /**
@@ -511,60 +536,22 @@ class PdfManager
     /**
      * Convert HTML string to PDF.
      *
-     * @param array<string, mixed> $options Converter options
+     * @param array<string, mixed> $options pageSize, orientation, margins (top, right, bottom, left)
+     *                                      and font (family, size)
      */
     public function htmlToPdf(string $html, array $options = []): PdfDocument
     {
-        $converter = $this->htmlConverter();
-
-        if (isset($options['pageSize'])) {
-            $converter->setPageSize($options['pageSize']);
-        }
-
-        if (isset($options['margins'])) {
-            $margins = $options['margins'];
-            $converter->setMargins(
-                $margins['top'] ?? 50,
-                $margins['right'] ?? 50,
-                $margins['bottom'] ?? 50,
-                $margins['left'] ?? 50
-            );
-        }
-
-        if (isset($options['font'])) {
-            $converter->setDefaultFont(
-                $options['font']['family'] ?? 'Helvetica',
-                $options['font']['size'] ?? 12
-            );
-        }
-
-        return $converter->toPdfDocument($html);
+        return $this->createHtmlPdf($html, $options)->getDocument();
     }
 
     /**
-     * Convert HTML string to PDF and save to file.
+     * Convert HTML string to PDF and save to a local file.
      *
-     * @param array<string, mixed> $options
+     * @param array<string, mixed> $options See htmlToPdf()
      */
     public function htmlToPdfFile(string $html, string $outputPath, array $options = []): void
     {
-        $converter = $this->htmlConverter();
-
-        if (isset($options['pageSize'])) {
-            $converter->setPageSize($options['pageSize']);
-        }
-
-        if (isset($options['margins'])) {
-            $margins = $options['margins'];
-            $converter->setMargins(
-                $margins['top'] ?? 50,
-                $margins['right'] ?? 50,
-                $margins['bottom'] ?? 50,
-                $margins['left'] ?? 50
-            );
-        }
-
-        $converter->convert($html, $outputPath);
+        $this->htmlToPdf($html, $options)->save($outputPath);
     }
 
     /**
@@ -611,7 +598,7 @@ class PdfManager
         $converter = $this->docxConverter();
 
         if (isset($options['pageSize'])) {
-            $converter->setPageSize($options['pageSize']);
+            $converter->setPageSize(PaperSize::resolve($options['pageSize']));
         }
 
         if (isset($options['margins'])) {
@@ -620,14 +607,14 @@ class PdfManager
                 $margins['top'] ?? 50,
                 $margins['right'] ?? 50,
                 $margins['bottom'] ?? 50,
-                $margins['left'] ?? 50
+                $margins['left'] ?? 50,
             );
         }
 
         if (isset($options['font'])) {
             $converter->setDefaultFont(
                 $options['font']['family'] ?? 'Helvetica',
-                $options['font']['size'] ?? 12
+                $options['font']['size'] ?? 12,
             );
         }
 
@@ -678,7 +665,7 @@ class PdfManager
         $converter = $this->xlsxConverter();
 
         if (isset($options['pageSize'])) {
-            $converter->setPageSize($options['pageSize']);
+            $converter->setPageSize(PaperSize::resolve($options['pageSize']));
         }
 
         if (isset($options['landscape'])) {
@@ -691,14 +678,14 @@ class PdfManager
                 $margins['top'] ?? 50,
                 $margins['right'] ?? 50,
                 $margins['bottom'] ?? 50,
-                $margins['left'] ?? 50
+                $margins['left'] ?? 50,
             );
         }
 
         if (isset($options['font'])) {
             $converter->setDefaultFont(
                 $options['font']['family'] ?? 'Helvetica',
-                $options['font']['size'] ?? 10
+                $options['font']['size'] ?? 10,
             );
         }
 
@@ -761,7 +748,7 @@ class PdfManager
         $converter = $this->pptxConverter();
 
         if (isset($options['pageSize'])) {
-            $converter->setPageSize($options['pageSize']);
+            $converter->setPageSize(PaperSize::resolve($options['pageSize']));
         }
 
         if (isset($options['margins'])) {
@@ -770,7 +757,7 @@ class PdfManager
                 $margins['top'] ?? 30,
                 $margins['right'] ?? 30,
                 $margins['bottom'] ?? 30,
-                $margins['left'] ?? 30
+                $margins['left'] ?? 30,
             );
         }
 
@@ -779,7 +766,7 @@ class PdfManager
         }
 
         if (isset($options['slideNumbers'])) {
-            $converter->showSlideNumbers($options['slideNumbers']);
+            $converter->includeSlideNumbers($options['slideNumbers']);
         }
 
         if (isset($options['handout'])) {
@@ -830,21 +817,29 @@ class PdfManager
      */
     public function pdfToDocx(string $pdfPath, string $outputPath, array $options = []): void
     {
+        $this->createDocxExporter($options)->convert($pdfPath, $outputPath);
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    private function createDocxExporter(array $options): PdfToDocxConverter
+    {
         $converter = $this->pdfToDocxConverter();
 
         if (isset($options['preserveFormatting'])) {
-            $converter->setPreserveFormatting($options['preserveFormatting']);
+            $converter->preserveLayout($options['preserveFormatting']);
         }
 
         if (isset($options['preserveImages'])) {
-            $converter->setPreserveImages($options['preserveImages']);
+            $converter->extractImages($options['preserveImages']);
         }
 
         if (isset($options['pages'])) {
             $converter->setPages($options['pages']);
         }
 
-        $converter->convert($pdfPath, $outputPath);
+        return $converter;
     }
 
     /**
@@ -854,26 +849,12 @@ class PdfManager
      */
     public function pdfToDocxDownload(string $pdfPath, string $filename = 'document.docx', array $options = []): Response
     {
-        $tempFile = tempnam(sys_get_temp_dir(), 'docx_');
-        if ($tempFile === false) {
-            throw new \RuntimeException('Could not create temp file');
-        }
-        $tempFile .= '.docx';
-
-        $this->pdfToDocx($pdfPath, $tempFile, $options);
-
-        $content = file_get_contents($tempFile);
-        unlink($tempFile);
-
-        if ($content === false) {
-            throw new \RuntimeException('Could not read temp file');
-        }
-
-        return new Response($content, 200, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Content-Length' => strlen($content),
-        ]);
+        return PdfResponse::make(
+            $this->createDocxExporter($options)->convertToString($pdfPath),
+            $filename,
+            'attachment',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        );
     }
 
     /**
@@ -891,17 +872,25 @@ class PdfManager
      */
     public function pdfToXlsx(string $pdfPath, string $outputPath, array $options = []): void
     {
+        $this->createXlsxExporter($options)->convert($pdfPath, $outputPath);
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    private function createXlsxExporter(array $options): PdfToXlsxConverter
+    {
         $converter = $this->pdfToXlsxConverter();
 
         if (isset($options['detectTables'])) {
-            $converter->setDetectTables($options['detectTables']);
+            $converter->detectTables($options['detectTables']);
         }
 
         if (isset($options['pages'])) {
             $converter->setPages($options['pages']);
         }
 
-        $converter->convert($pdfPath, $outputPath);
+        return $converter;
     }
 
     /**
@@ -911,26 +900,12 @@ class PdfManager
      */
     public function pdfToXlsxDownload(string $pdfPath, string $filename = 'spreadsheet.xlsx', array $options = []): Response
     {
-        $tempFile = tempnam(sys_get_temp_dir(), 'xlsx_');
-        if ($tempFile === false) {
-            throw new \RuntimeException('Could not create temp file');
-        }
-        $tempFile .= '.xlsx';
-
-        $this->pdfToXlsx($pdfPath, $tempFile, $options);
-
-        $content = file_get_contents($tempFile);
-        unlink($tempFile);
-
-        if ($content === false) {
-            throw new \RuntimeException('Could not read temp file');
-        }
-
-        return new Response($content, 200, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Content-Length' => strlen($content),
-        ]);
+        return PdfResponse::make(
+            $this->createXlsxExporter($options)->convertToString($pdfPath),
+            $filename,
+            'attachment',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        );
     }
 
     // =========================================================================
@@ -944,15 +919,7 @@ class PdfManager
      */
     public function download(string|PdfDocument $pdf, string $filename = 'document.pdf'): Response
     {
-        $content = $pdf instanceof PdfDocument ? $pdf->render() : $pdf;
-
-        return new Response($content, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Content-Length' => strlen($content),
-            'Cache-Control' => 'private, max-age=0, must-revalidate',
-            'Pragma' => 'public',
-        ]);
+        return PdfResponse::make(self::getContent($pdf), $filename, 'attachment');
     }
 
     /**
@@ -962,15 +929,7 @@ class PdfManager
      */
     public function inline(string|PdfDocument $pdf, string $filename = 'document.pdf'): Response
     {
-        $content = $pdf instanceof PdfDocument ? $pdf->render() : $pdf;
-
-        return new Response($content, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => "inline; filename=\"{$filename}\"",
-            'Content-Length' => strlen($content),
-            'Cache-Control' => 'private, max-age=0, must-revalidate',
-            'Pragma' => 'public',
-        ]);
+        return PdfResponse::make(self::getContent($pdf), $filename, 'inline');
     }
 
     /**
@@ -994,10 +953,7 @@ class PdfManager
      */
     public function store(string|PdfDocument $pdf, string $path, ?string $disk = null): bool
     {
-        $content = $pdf instanceof PdfDocument ? $pdf->render() : $pdf;
-        $disk = $disk ?? $this->config['disk'] ?? config('filesystems.default');
-
-        return Storage::disk($disk)->put($path, $content);
+        return Storage::disk($this->getDisk($disk))->put($path, self::getContent($pdf));
     }
 
     // =========================================================================
@@ -1060,16 +1016,15 @@ class PdfManager
      */
     public function optimize(string|PdfDocument $pdf, string $level = 'standard'): string
     {
-        $content = $pdf instanceof PdfDocument ? $pdf->render() : $pdf;
-
-        $optimizer = new Optimizer();
-        $optimizer->loadContent($content);
-
-        return match ($level) {
-            'minimal' => $optimizer->optimizeMinimal(),
-            'maximum' => $optimizer->optimizeMaximum(),
-            default => $optimizer->optimize(),
-        };
+        return $this->optimizer()
+            ->loadContent(self::getContent($pdf))
+            ->setLevel(match ($level) {
+                'minimal' => Optimizer::LEVEL_MINIMAL,
+                'standard' => Optimizer::LEVEL_STANDARD,
+                'maximum' => Optimizer::LEVEL_MAXIMUM,
+                default => throw new \InvalidArgumentException("Unknown optimization level: $level"),
+            })
+            ->optimize();
     }
 
     /**
@@ -1077,44 +1032,74 @@ class PdfManager
      *
      * @param string|PdfDocument $pdf PDF content or document
      * @param string $text Watermark text
-     * @param array<string, mixed> $options Watermark options
+     * @param array<string, mixed> $options rotation, opacity, and the options of Stamper, such as
+     *                                      fontSize, color (three numbers from 0 to 1) and pages
      */
     public function watermark(string|PdfDocument $pdf, string $text, array $options = []): string
     {
-        $content = $pdf instanceof PdfDocument ? $pdf->render() : $pdf;
+        $options += ['rotation' => 45, 'opacity' => 0.3, 'fontSize' => 60, 'color' => [0.78, 0.78, 0.78]];
 
-        $stamper = new Stamper();
-        $stamper->loadContent($content);
-
-        $stamper->addWatermark(
-            $text,
-            rotation: $options['rotation'] ?? 45,
-            opacity: $options['opacity'] ?? 0.3,
-            fontSize: $options['fontSize'] ?? 60,
-            color: $options['color'] ?? [200, 200, 200]
-        );
-
-        return $stamper->apply();
+        return $this->stamper()
+            ->loadContent(self::getContent($pdf))
+            ->addWatermark($text, config: $options)
+            ->apply()
+            ->render();
     }
 
     /**
      * Add page numbers to a PDF.
      *
      * @param string|PdfDocument $pdf PDF content or document
-     * @param string $format Page number format (use {n} for current, {total} for total)
+     * @param string $format Page number format (use {n} or {page} for current, {total} for total)
      * @param string $position Position: 'bottom-center', 'bottom-right', 'bottom-left', 'top-center', 'top-right', 'top-left'
      */
     public function addPageNumbers(
         string|PdfDocument $pdf,
         string $format = 'Page {n} of {total}',
-        string $position = 'bottom-center'
+        string $position = 'bottom-center',
     ): string {
-        $content = $pdf instanceof PdfDocument ? $pdf->render() : $pdf;
+        return $this->stamper()
+            ->loadContent(self::getContent($pdf))
+            ->addPageNumbers(str_replace('{n}', '{page}', $format), $position)
+            ->apply()
+            ->render();
+    }
 
-        $stamper = new Stamper();
-        $stamper->loadContent($content);
-        $stamper->addPageNumbers($format, $position);
+    private static function getContent(string|PdfDocument $pdf): string
+    {
+        return $pdf instanceof PdfDocument ? $pdf->render() : $pdf;
+    }
 
-        return $stamper->apply();
+    private function getDisk(?string $disk): ?string
+    {
+        $disk ??= $this->config['disk'] ?? null;
+
+        // Laravel uses the default disk for null.
+        return is_string($disk) ? $disk : null;
+    }
+
+    private function readFromDisk(string $path, ?string $disk): string
+    {
+        return Storage::disk($this->getDisk($disk))->get($path)
+            ?? throw new \RuntimeException("Could not read PDF from disk: {$path}");
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    private function createHtmlPdf(string $html, array $options): HtmlPdf
+    {
+        $pdf = $this->loadHTML($html);
+        if (isset($options['pageSize']) || isset($options['orientation'])) {
+            $pdf->setPaper($options['pageSize'] ?? 'a4', $options['orientation'] ?? null);
+        }
+        if (isset($options['margins'])) {
+            $pdf->setMargins($options['margins']);
+        }
+        if (isset($options['font'])) {
+            $pdf->setDefaultFont($options['font']['family'] ?? 'Helvetica', $options['font']['size'] ?? 12);
+        }
+
+        return $pdf;
     }
 }

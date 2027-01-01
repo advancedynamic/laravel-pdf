@@ -78,7 +78,7 @@ class SequentialSigningTest extends TestCase
                 'key' => $this->targetDir . '/user1_key.pem',
                 'reason' => 'First Approval',
                 'location' => 'Office A',
-            ]
+            ],
         );
 
         // Verify User 1's signature
@@ -99,7 +99,7 @@ class SequentialSigningTest extends TestCase
                 'key' => $this->targetDir . '/user2_key.pem',
                 'reason' => 'Second Approval',
                 'location' => 'Office B',
-            ]
+            ],
         );
 
         // Verify both signatures
@@ -120,7 +120,7 @@ class SequentialSigningTest extends TestCase
                 'reason' => 'Final Approval',
                 'location' => 'Office C',
                 'contact' => 'user3@test.com',
-            ]
+            ],
         );
 
         // Verify all three signatures
@@ -206,7 +206,7 @@ class SequentialSigningTest extends TestCase
             $pdf,
             $this->targetDir . '/download_test.pem',
             '',
-            ['key' => $this->targetDir . '/download_test_key.pem']
+            ['key' => $this->targetDir . '/download_test_key.pem'],
         );
 
         // Test download response
@@ -241,7 +241,7 @@ class SequentialSigningTest extends TestCase
             $pdf,
             $this->targetDir . '/manager_test1.pem',
             '',
-            ['key' => $this->targetDir . '/manager_test1_key.pem']
+            ['key' => $this->targetDir . '/manager_test1_key.pem'],
         );
 
         $this->assertEquals(1, preg_match_all('/\/Type\s*\/Sig\b/', $signed1));
@@ -251,7 +251,7 @@ class SequentialSigningTest extends TestCase
             $signed1,
             $this->targetDir . '/manager_test2.pem',
             '',
-            ['key' => $this->targetDir . '/manager_test2_key.pem']
+            ['key' => $this->targetDir . '/manager_test2_key.pem'],
         );
 
         $this->assertEquals(2, preg_match_all('/\/Type\s*\/Sig\b/', $signed2));

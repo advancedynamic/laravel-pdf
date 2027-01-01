@@ -6,7 +6,6 @@ namespace PdfLib\Laravel;
 
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Response;
-use PdfLib\Document\PdfDocument;
 
 class PdfServiceProvider extends ServiceProvider
 {
@@ -41,25 +40,22 @@ class PdfServiceProvider extends ServiceProvider
      */
     protected function registerResponseMacros(): void
     {
-        Response::macro('pdf', function (string $content, ?string $filename = null, bool $inline = false) {
-            $headers = [
-                'Content-Type' => 'application/pdf',
-            ];
+        Response::macro('pdf', fn(string $content, ?string $filename = null, bool $inline = false) => PdfResponse::make(
+            $content,
+            $filename ?? 'document.pdf',
+            $inline || $filename === null ? 'inline' : 'attachment',
+        ));
 
-            if ($filename) {
-                $disposition = $inline ? 'inline' : 'attachment';
-                $headers['Content-Disposition'] = "{$disposition}; filename=\"{$filename}\"";
-            }
+        Response::macro('pdfDownload', fn(string $content, string $filename = 'document.pdf') => PdfResponse::make(
+            $content,
+            $filename,
+            'attachment',
+        ));
 
-            return Response::make($content, 200, $headers);
-        });
-
-        Response::macro('pdfDownload', function (string $content, string $filename = 'document.pdf') {
-            return Response::pdf($content, $filename, false);
-        });
-
-        Response::macro('pdfInline', function (string $content, string $filename = 'document.pdf') {
-            return Response::pdf($content, $filename, true);
-        });
+        Response::macro('pdfInline', fn(string $content, string $filename = 'document.pdf') => PdfResponse::make(
+            $content,
+            $filename,
+            'inline',
+        ));
     }
 }

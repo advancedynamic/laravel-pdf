@@ -1,0 +1,10 @@
+parameters:
+    level: 6
+    paths:
+        - src
+    phpVersion: 80100
+    ignoreErrors:
+        # The types of the arrays are in PdfManager.
+        -
+            identifier: missingType.iterableValue
+            path: src/Facades/PDF.php

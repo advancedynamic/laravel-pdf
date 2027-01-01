@@ -1,0 +1,24 @@
+# Changelog
+
+## [Unreleased]
+
+First version for `advancedynamic/pdf-lib` 0.10. The package is now called `advancedynamic/laravel-pdf`.
+
+### Added
+- `PDF::loadView()`, `loadHTML()` and `loadFile()` with the methods of barryvdh/laravel-dompdf, such as `setPaper()`, `download()`, `stream()`, `save()` and `output()`.
+- Page margins like those of dompdf, with `dompdf_margins` in the configuration or `useDompdfMargins()`.
+- Fonts from the configuration or a directory, and images from the public directory.
+- Laravel 12 and 13.
+
+### Changed
+- `encrypt()` uses AES-256 by default. RC4 is not available anymore.
+- Unknown paper sizes, encryption methods and optimization levels throw an exception instead of using the default.
+
+### Fixed
+- `load()`, `loadContent()` and `loadFromDisk()` returned an empty document.
+- Encryption, optimization, watermarks, page numbers, forms and the HTML conversion called methods that do not exist.
+- File names with quotes or line breaks could change the headers of a response.
+- Exports to DOCX and XLSX left temporary files behind.
+
+### Removed
+- Laravel 9 and the unused `temp_dir` setting.
