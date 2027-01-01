@@ -1,41 +1,23 @@
-# Laravel PDF Package
+# CLAUDE.md
 
-## Overview
-Laravel wrapper package for the php-pdf/pdf-lib library, providing seamless PDF operations in Laravel applications.
+Laravel package around `advancedynamic/pdf-lib`. Namespace `PdfLib\Laravel\`.
+
+## Commands
+
+```bash
+composer update
+composer test
+composer analyse
+composer cs-check
+```
+
+CI runs PHP 8.1 to 8.5 with Laravel 10 to 13, so avoid newer syntax.
 
 ## Structure
-- `src/` - Package source code
-  - `Facades/PDF.php` - Laravel facade for PDF operations
-  - `PdfManager.php` - Main manager class
-  - `PdfServiceProvider.php` - Service provider for Laravel
-- `config/pdf.php` - Configuration file
-- `examples/` - Usage examples
-- `tests/` - Test suite
 
-## Key Components
-- **PdfServiceProvider**: Registers the package with Laravel
-- **PDF Facade**: Provides static access to PDF operations
-- **PdfManager**: Handles document creation, manipulation, signing, and conversion
+- `HtmlPdf`: PDF from a view or HTML. Its methods have the names of barryvdh/laravel-dompdf; keep them compatible.
+- `PdfManager`: everything else, behind the `PDF` facade. New methods also need a `@method` line in `Facades/PDF.php`.
+- `DompdfMargins`: page margins as dompdf computes them. The tests compare with the real dompdf, which is a development dependency only.
+- `FontRegistry`, `PaperSize`, `PdfResponse`: helpers, not public API.
 
-## Usage
-```php
-use PdfLib\Laravel\Facades\PDF;
-
-// Create a new PDF
-$pdf = PDF::create();
-
-// Merge PDFs
-PDF::merge(['file1.pdf', 'file2.pdf'], 'output.pdf');
-
-// Sign a PDF
-PDF::sign('document.pdf', $certificate, $privateKey);
-```
-
-## Dependencies
-- php-pdf/pdf-lib (core PDF library)
-- Laravel 9.x, 10.x, or 11.x
-
-## Testing
-```bash
-composer test
-```
+Features of PDF itself belong in pdf-lib, not here. Unsupported values throw an exception. Add user-visible changes to `CHANGELOG.md`.

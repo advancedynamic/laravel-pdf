@@ -281,7 +281,7 @@ class ConverterTest extends TestCase
         $this->assertStringContainsString('attachment', $response->headers->get('Content-Disposition'));
         $this->assertStringContainsString(
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            $response->headers->get('Content-Type')
+            $response->headers->get('Content-Type'),
         );
 
         unlink($pdfPath);
@@ -335,7 +335,7 @@ class ConverterTest extends TestCase
         $this->assertStringContainsString('attachment', $response->headers->get('Content-Disposition'));
         $this->assertStringContainsString(
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            $response->headers->get('Content-Type')
+            $response->headers->get('Content-Type'),
         );
 
         unlink($pdfPath);

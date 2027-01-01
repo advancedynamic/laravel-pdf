@@ -33,14 +33,44 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Temporary Directory
+    | Views and HTML
     |--------------------------------------------------------------------------
     |
-    | Directory for temporary PDF files during processing. If null, the
-    | system temp directory will be used.
+    | Used by PDF::loadView(), PDF::loadHTML() and the htmlToPdf methods.
+    | "@page" rules in a document replace the paper and the margins.
     |
     */
 
-    'temp_dir' => env('PDF_TEMP_DIR', null),
+    'html' => [
+        // a3 to a6, b5, f4, folio, letter, legal, ... or [width, height] in points
+        'paper' => 'a4',
+        'orientation' => null,
+
+        // Points: one number, or [top, right, bottom, left]. Null for the default.
+        'margins' => null,
+
+        // Use the page margins of dompdf: 1.2 cm by default, and "* { margin: 0 }"
+        // also removes the margins of the page. For templates written for dompdf.
+        'dompdf_margins' => env('PDF_DOMPDF_MARGINS', false),
+
+        'font' => 'Helvetica',
+        'font_size' => 12,
+
+        // Fonts for other characters than those of Western European languages:
+        // 'DejaVu Sans' => ['normal' => '...ttf', 'bold' => '...', 'italic' => '...', 'bold_italic' => '...'],
+        'fonts' => [],
+
+        // Or a directory with files like DejaVuSans.ttf and DejaVuSans-Bold.ttf
+        'font_directory' => null,
+
+        // Local images are only read from this directory and the ones below it.
+        'image_directory' => public_path(),
+
+        // Download images from public servers.
+        'remote_images' => false,
+
+        // Throw an exception if something in a document has no effect.
+        'throw_warnings' => false,
+    ],
 
 ];

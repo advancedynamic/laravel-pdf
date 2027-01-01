@@ -14,6 +14,7 @@ use PdfLib\Html\HtmlConverter;
 use PdfLib\Import\Docx\DocxToPdfConverter;
 use PdfLib\Import\Pptx\PptxToPdfConverter;
 use PdfLib\Import\Xlsx\XlsxToPdfConverter;
+use PdfLib\Laravel\HtmlPdf;
 use PdfLib\Laravel\PdfManager;
 use PdfLib\Manipulation\Cropper;
 use PdfLib\Manipulation\Merger;
@@ -31,13 +32,22 @@ use PdfLib\Security\Signature\Signer;
  * Document Creation:
  * @method static PdfDocument create(array $options = [])
  *
+ * Views and HTML:
+ * @method static HtmlPdf html()
+ * @method static HtmlPdf loadView(string $view, array $data = [], array $mergeData = [], ?string $encoding = null)
+ * @method static HtmlPdf loadHTML(string $html, ?string $encoding = null)
+ * @method static HtmlPdf loadFile(string $file)
+ * @method static HtmlPdf setPaper(string|array|\PdfLib\Page\PageSize $paper, ?string $orientation = null)
+ * @method static HtmlPdf setOption(string|array $option, mixed $value = null)
+ * @method static HtmlPdf setOptions(array $options)
+ *
  * Loading/Parsing PDFs:
  * @method static PdfParser parse(string $path)
  * @method static PdfParser parseContent(string $content)
  * @method static PdfParser parseFromDisk(string $path, ?string $disk = null)
- * @method static PdfDocument load(string $path)
- * @method static PdfDocument loadContent(string $content)
- * @method static PdfDocument loadFromDisk(string $path, ?string $disk = null)
+ * @method static PdfDocument load(string $path, ?string $password = null)
+ * @method static PdfDocument loadContent(string $content, ?string $password = null)
+ * @method static PdfDocument loadFromDisk(string $path, ?string $disk = null, ?string $password = null)
  *
  * Manipulation Tools:
  * @method static Merger merger()
@@ -49,8 +59,8 @@ use PdfLib\Security\Signature\Signer;
  *
  * Security - Encryption:
  * @method static Encryptor encryptor()
- * @method static string encrypt(string|PdfDocument $pdf, string $userPassword, ?string $ownerPassword = null, string $method = 'aes128')
- * @method static \Illuminate\Http\Response encryptAndDownload(string|PdfDocument $pdf, string $userPassword, string $filename = 'encrypted.pdf', string $method = 'aes128')
+ * @method static string encrypt(string|PdfDocument $pdf, string $userPassword, ?string $ownerPassword = null, string $method = 'aes256')
+ * @method static \Illuminate\Http\Response encryptAndDownload(string|PdfDocument $pdf, string $userPassword, string $filename = 'encrypted.pdf', string $method = 'aes256')
  *
  * Security - Digital Signatures:
  * @method static Signer signer()
