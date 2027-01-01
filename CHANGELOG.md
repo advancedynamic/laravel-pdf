@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
+### Changed
+- Needs `advancedynamic/pdf-lib` 0.13, which supports `float`, `position: absolute`, dashed borders and `white-space: nowrap` in HTML. The margin and padding of `<body>` are on every page now, so documents can have more pages than before.
+
+### Fixed
+- A `<br>` with `display: table-cell` in HTML used all memory. Update if you convert HTML from others.
+
 ## [0.2.0] - 2027-01-01
 
 ### Added
