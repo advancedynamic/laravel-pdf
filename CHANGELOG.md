@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-01
+
 First version for `advancedynamic/pdf-lib` 0.11. The package is now called `advancedynamic/laravel-pdf`.
 
 ### Added
