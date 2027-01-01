@@ -50,7 +50,8 @@ class HtmlPdf implements Responsable
     private bool $usesDompdfMargins;
     private string $fontFamily;
     private float $fontSize;
-    private ?string $imageDirectory;
+    /** @var list<string> */
+    private array $imageDirectories;
     private bool $allowsRemoteImages;
     private bool $throwsOnWarnings;
 
@@ -82,7 +83,9 @@ class HtmlPdf implements Responsable
         $this->usesDompdfMargins = (bool) ($config['dompdf_margins'] ?? false);
         $this->fontFamily = is_string($config['font'] ?? null) ? $config['font'] : 'Helvetica';
         $this->fontSize = is_numeric($config['font_size'] ?? null) ? (float) $config['font_size'] : 12.0;
-        $this->imageDirectory = is_string($config['image_directory'] ?? null) ? $config['image_directory'] : null;
+        $directories = $config['image_directory'] ?? [];
+        // The configured ones may not exist, for example without uploads.
+        $this->imageDirectories = array_values(array_filter((array) $directories, static fn(mixed $path): bool => is_string($path) && is_dir($path)));
         $this->allowsRemoteImages = (bool) ($config['remote_images'] ?? false);
         $this->throwsOnWarnings = (bool) ($config['throw_warnings'] ?? false);
     }
@@ -184,11 +187,11 @@ class HtmlPdf implements Responsable
     }
 
     /**
-     * Allow images from a directory and the ones below it, null for none.
+     * Allow images from directories and the ones below them, null for none.
      */
-    public function setImageDirectory(?string $directory): static
+    public function setImageDirectory(?string $directory, string ...$others): static
     {
-        $this->imageDirectory = $directory;
+        $this->imageDirectories = $directory === null ? [] : [$directory, ...array_values($others)];
 
         return $this->changed();
     }
@@ -216,11 +219,10 @@ class HtmlPdf implements Responsable
             $key = strtolower(str_replace('_', '', $name));
             // "enable_remote" and "isRemoteEnabled" are the same.
             $key = (string) preg_replace('/^enable(.+)$/', 'is$1enabled', $key);
-            $setting = $key === 'chroot' && is_array($setting) && count($setting) === 1 ? reset($setting) : $setting;
             match (true) {
                 $key === 'isremoteenabled' => $this->allowRemoteImages((bool) $setting),
                 $key === 'defaultfont' && is_string($setting) => $this->setDefaultFont($setting),
-                $key === 'chroot' && is_string($setting) => $this->setImageDirectory($setting),
+                $key === 'chroot' && (is_string($setting) || is_array($setting)) => $this->setImageDirectory(...array_values((array) $setting)),
                 $key === 'defaultpapersize' && (is_string($setting) || is_array($setting)) => $this->setPaper($setting),
                 $key === 'defaultpaperorientation' && is_string($setting) => $this->setPaper($this->paper, $setting),
                 $key === 'isphpenabled' => $setting
@@ -410,9 +412,9 @@ class HtmlPdf implements Responsable
             ->setMargins(...$margins)
             ->setDefaultFont($this->fontFamily, $this->fontSize)
             ->allowRemoteImages($this->allowsRemoteImages);
-        if ($this->imageDirectory !== null) {
-            $converter->setImageDirectory($this->imageDirectory);
-            $html = $this->shortenImagePaths($html, $this->imageDirectory);
+        if ($this->imageDirectories !== []) {
+            $converter->setImageDirectory(...$this->imageDirectories);
+            $html = self::makeImagesLocal($html);
         }
 
         $fonts = is_array($this->config['fonts'] ?? null) ? $this->config['fonts'] : [];
@@ -446,25 +448,18 @@ class HtmlPdf implements Responsable
     }
 
     /**
-     * Make the paths from public_path() and the addresses from asset() relative to the image directory.
+     * Make the addresses from asset() and "file:" paths local.
      */
-    private function shortenImagePaths(string $html, string $directory): string
+    private static function makeImagesLocal(string $html): string
     {
-        $prefixes = [$directory, (string) realpath($directory)];
-        if (realpath($directory) === realpath(public_path())) {
-            $prefixes[] = asset('');
-        }
-        $patterns = [];
-        foreach ($prefixes as $prefix) {
-            $prefix = rtrim($prefix, '/\\');
-            if ($prefix !== '') {
-                $patterns[] = preg_quote($prefix, '~');
-                $patterns[] = preg_quote(e($prefix), '~');
-            }
+        $address = rtrim(asset(''), '/');
+        $prefixes = ['file://(?=/)'];
+        if ($address !== '') {
+            $prefixes[] = preg_quote($address, '~') . '(?=/)';
         }
 
-        return $patterns === [] ? $html : (string) preg_replace(
-            '~(<img\b[^>]*?\ssrc\s*=\s*["\']?\s*)(?:file://)?(?:' . implode('|', array_unique($patterns)) . ')(?=[/\\\\])~i',
+        return (string) preg_replace(
+            '~(<img\b[^>]*?\ssrc\s*=\s*["\']?\s*)(?:' . implode('|', $prefixes) . ')~i',
             '$1',
             $html,
         );

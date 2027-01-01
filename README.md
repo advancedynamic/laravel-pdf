@@ -34,7 +34,7 @@ return PDF::loadView('invoice', ['order' => $order])
 
 Use CSS for pages: `@page { size: A4 landscape; margin: 20mm }`, `position: fixed` for headers and footers on every page, and `content: counter(page) " / " counter(pages)` in `::before` or `::after` for page numbers. The [README of pdf-lib](https://github.com/advancedynamic/pdf-lib#readme) lists the supported HTML and CSS. Styles have to be in the document, `<link>` is not read.
 
-**Images** are only read from `public/` by default, also with `public_path()` or `asset()`. Change `image_directory` for others. Images from other servers need `remote_images`.
+**Images** are only read from `public/` and `storage/app/public/` by default, also with `public_path()`, `storage_path()` or `asset()`, and through the link of `php artisan storage:link`. Change `image_directory` for others. Images from other servers need `remote_images`. SVG is not supported, so make QR codes as PNG.
 
 **Fonts**: the built-in fonts only have Western European characters. Add others in `config/pdf.php`, with `fonts` or a `font_directory` that has files like `DejaVuSans.ttf` and `DejaVuSans-Bold.ttf`. Only the fonts a document uses are loaded.
 
@@ -50,6 +50,8 @@ The methods have the same names. In most files only the import changes:
 Calls written as `Pdf::loadView()` still work, since PHP ignores the case of class names.
 
 - Set `PDF_DOMPDF_MARGINS=true`, or call `useDompdfMargins()`, for the page margins that dompdf has. There `* { margin: 0 }` also removes the margins of the page, even if `@page` sets others.
+- While both packages are installed, the global alias `\PDF` (also `use PDF;`) belongs to one of them, usually dompdf. Import the facade with its full name.
+- Type hints like `Barryvdh\DomPDF\PDF` become `PdfLib\Laravel\HtmlPdf`. There is no `app('dompdf.wrapper')`, use `PDF::html()`.
 - DejaVu Sans is not included. Without `font_directory` the built-in Helvetica is used for it.
 - `setOptions()` accepts the options of dompdf. Those without a meaning here are ignored, and those that can not work, such as `isPhpEnabled`, throw an exception.
 - `setWarnings(true)` shows which CSS of a template has no effect.
