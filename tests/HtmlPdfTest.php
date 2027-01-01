@@ -128,8 +128,8 @@ final class HtmlPdfTest extends TestCase
 
     public function testWarnings(): void
     {
-        $pdf = PDF::loadHTML('<p style="float:left">a</p>');
-        self::assertStringContainsString('float', implode($pdf->getWarnings()));
+        $pdf = PDF::loadHTML('<p style="display:flex">a</p>');
+        self::assertStringContainsString('flex', implode($pdf->getWarnings()));
 
         $this->expectException(\RuntimeException::class);
         $pdf->setWarnings(true)->output();
