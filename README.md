@@ -50,6 +50,7 @@ The methods have the same names. In most files only the import changes:
 Calls written as `Pdf::loadView()` still work, since PHP ignores the case of class names.
 
 - Set `PDF_DOMPDF_MARGINS=true`, or call `useDompdfMargins()`, for the page margins that dompdf has. There `* { margin: 0 }` also removes the margins of the page, even if `@page` sets others.
+- Set `PDF_MEDIA_TYPE=screen`, or call `setMediaType('screen')`, if the templates have `@media print` rules. dompdf ignores these by default.
 - While both packages are installed, the global alias `\PDF` (also `use PDF;`) belongs to one of them, usually dompdf. Import the facade with its full name.
 - Type hints like `Barryvdh\DomPDF\PDF` become `PdfLib\Laravel\HtmlPdf`. There is no `app('dompdf.wrapper')`, use `PDF::html()`.
 - DejaVu Sans is not included. Without `font_directory` the built-in Helvetica is used for it.

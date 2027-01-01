@@ -153,6 +153,25 @@ final class HtmlPdfTest extends TestCase
         }
     }
 
+    public function testMediaType(): void
+    {
+        $html = '<style>body { padding: 20px } @media print { body { padding: 0 } * { margin: 0 } }</style><p>X</p>';
+        $left = static fn(HtmlPdf $pdf): float => self::getTextPosition($pdf->loadHTML($html)->output())[0];
+        $print = $left(PDF::html());
+        $screen = $left(PDF::html()->setMediaType('screen'));
+
+        self::assertEqualsWithDelta(15.0, $screen - $print, 0.01);
+        self::assertSame($screen, $left(PDF::setOption('defaultMediaType', 'screen')));
+        self::assertSame($print, $left(PDF::setOptions(['default_media_type' => 'print'])));
+        self::assertEqualsWithDelta(34.016 + 15, $left(PDF::html()->setMediaType('screen')->useDompdfMargins()), 0.01);
+        self::assertEqualsWithDelta(0.0, $left(PDF::html()->useDompdfMargins()), 0.01);
+
+        self::assertSame($screen, $left(new HtmlPdf(['media' => 'screen'])));
+
+        $this->expectException(\InvalidArgumentException::class);
+        PDF::setOption('defaultMediaType', '');
+    }
+
     public function testImagesOfThePublicDirectory(): void
     {
         $directory = sys_get_temp_dir() . '/laravel-pdf-' . uniqid() . ' & public';

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
+### Added
+- The media type for `@media` rules, with `media` in the configuration, `setMediaType()` or the option `defaultMediaType`, which was ignored before. Use `screen` for templates written for dompdf.
+
+### Changed
+- Needs `advancedynamic/pdf-lib` 0.12.
+
 ## [0.1.0] - 2027-01-01
 
 First version for `advancedynamic/pdf-lib` 0.11. The package is now called `advancedynamic/laravel-pdf`.

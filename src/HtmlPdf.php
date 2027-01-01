@@ -29,7 +29,7 @@ class HtmlPdf implements Responsable
     /** Options of dompdf that are not needed here. Their value does not matter. */
     private const IGNORED_OPTIONS = [
         'dpi', 'artifactpathvalidation', 'fontcache', 'fontdir', 'logoutputfile', 'tempdir', 'ishtml5parserenabled', 'isfontsubsettingenabled',
-        'defaultmediatype', 'fontheightratio', 'pdfbackend', 'isjavascriptenabled', 'debugpng', 'debugkeeptemp',
+        'fontheightratio', 'pdfbackend', 'isjavascriptenabled', 'debugpng', 'debugkeeptemp',
         'debugcss', 'debuglayout', 'debuglayoutlines', 'debuglayoutblocks', 'debuglayoutinline', 'debuglayoutpaddingbox',
     ];
 
@@ -42,6 +42,7 @@ class HtmlPdf implements Responsable
     ];
 
     private ?string $html = null;
+    private string $mediaType = 'print';
     private ?PdfDocument $document = null;
     private PageSize $paper;
 
@@ -83,6 +84,9 @@ class HtmlPdf implements Responsable
         $this->usesDompdfMargins = (bool) ($config['dompdf_margins'] ?? false);
         $this->fontFamily = is_string($config['font'] ?? null) ? $config['font'] : 'Helvetica';
         $this->fontSize = is_numeric($config['font_size'] ?? null) ? (float) $config['font_size'] : 12.0;
+        if (is_string($config['media'] ?? null)) {
+            $this->setMediaType($config['media']);
+        }
         $directories = $config['image_directory'] ?? [];
         // The configured ones may not exist, for example without uploads.
         $this->imageDirectories = array_values(array_filter((array) $directories, static fn(mixed $path): bool => is_string($path) && is_dir($path)));
@@ -178,6 +182,18 @@ class HtmlPdf implements Responsable
         return $this->changed();
     }
 
+    /**
+     * Set the media type for "@media" rules: "print", or "screen" like the default of dompdf.
+     */
+    public function setMediaType(string $type): static
+    {
+        $type = strtolower(trim($type));
+        HtmlConverter::create()->setMediaType($type); // Refuses wrong values.
+        $this->mediaType = $type;
+
+        return $this->changed();
+    }
+
     public function setDefaultFont(string $family, ?float $size = null): static
     {
         $this->fontFamily = $family;
@@ -222,6 +238,7 @@ class HtmlPdf implements Responsable
             match (true) {
                 $key === 'isremoteenabled' => $this->allowRemoteImages((bool) $setting),
                 $key === 'defaultfont' && is_string($setting) => $this->setDefaultFont($setting),
+                $key === 'defaultmediatype' && is_string($setting) => $this->setMediaType($setting),
                 $key === 'chroot' && (is_string($setting) || is_array($setting)) => $this->setImageDirectory(...array_values((array) $setting)),
                 $key === 'defaultpapersize' && (is_string($setting) || is_array($setting)) => $this->setPaper($setting),
                 $key === 'defaultpaperorientation' && is_string($setting) => $this->setPaper($this->paper, $setting),
@@ -404,12 +421,13 @@ class HtmlPdf implements Responsable
             throw new \LogicException('There is no HTML yet, call loadView(), loadHTML() or loadFile()');
         }
 
-        $html = $this->usesDompdfMargins ? DompdfMargins::apply($this->html) : $this->html;
+        $html = $this->usesDompdfMargins ? DompdfMargins::apply($this->html, $this->mediaType) : $this->html;
         $margins = $this->margins ?? array_fill(0, 4, $this->usesDompdfMargins ? DompdfMargins::DEFAULT : 50.0);
 
         $converter = HtmlConverter::create()
             ->setPageSize($this->paper)
             ->setMargins(...$margins)
+            ->setMediaType($this->mediaType)
             ->setDefaultFont($this->fontFamily, $this->fontSize)
             ->allowRemoteImages($this->allowsRemoteImages);
         if ($this->imageDirectories !== []) {
