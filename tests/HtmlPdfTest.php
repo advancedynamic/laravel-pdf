@@ -175,6 +175,35 @@ final class HtmlPdfTest extends TestCase
         rmdir($directory);
     }
 
+    public function testImagesOfThePublicStorage(): void
+    {
+        $directory = sys_get_temp_dir() . '/laravel-pdf-' . uniqid();
+        foreach (["$directory/public", "$directory/uploads/logos", "$directory/private"] as $path) {
+            mkdir($path, 0o777, true);
+        }
+        $png = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', true);
+        file_put_contents("$directory/uploads/logos/a.png", $png);
+        file_put_contents("$directory/private/b.png", $png);
+        symlink("$directory/uploads", "$directory/public/storage");
+        symlink("$directory/private", "$directory/public/private");
+        $this->app?->usePublicPath("$directory/public");
+        $load = static fn(string $source): array => (new HtmlPdf(['image_directory' => ["$directory/public", "$directory/uploads", "$directory/missing"]]))
+            ->loadHTML("<img src=\"$source\">")->getWarnings();
+
+        foreach ([asset('storage/logos/a.png'), public_path('storage/logos/a.png'), "$directory/uploads/logos/a.png", '/storage/logos/a.png'] as $source) {
+            self::assertSame([], $load($source), $source);
+        }
+        foreach ([asset('private/b.png'), public_path('private/b.png'), "$directory/private/b.png"] as $source) {
+            self::assertNotSame([], $load($source), $source);
+        }
+
+        unlink("$directory/public/storage");
+        unlink("$directory/public/private");
+        unlink("$directory/uploads/logos/a.png");
+        unlink("$directory/private/b.png");
+        array_map(rmdir(...), ["$directory/public", "$directory/uploads/logos", "$directory/uploads", "$directory/private", $directory]);
+    }
+
     public function testFontDirectory(): void
     {
         config()->set('pdf.html.font_directory', self::getFontDirectory());

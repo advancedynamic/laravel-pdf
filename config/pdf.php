@@ -63,8 +63,8 @@ return [
         // Or a directory with files like DejaVuSans.ttf and DejaVuSans-Bold.ttf
         'font_directory' => null,
 
-        // Local images are only read from this directory and the ones below it.
-        'image_directory' => public_path(),
+        // Local images are only read from these directories and the ones below them.
+        'image_directory' => [public_path(), storage_path('app/public')],
 
         // Download images from public servers.
         'remote_images' => false,

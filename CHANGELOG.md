@@ -2,12 +2,12 @@
 
 ## [Unreleased]
 
-First version for `advancedynamic/pdf-lib` 0.10. The package is now called `advancedynamic/laravel-pdf`.
+First version for `advancedynamic/pdf-lib` 0.11. The package is now called `advancedynamic/laravel-pdf`.
 
 ### Added
 - `PDF::loadView()`, `loadHTML()` and `loadFile()` with the methods of barryvdh/laravel-dompdf, such as `setPaper()`, `download()`, `stream()`, `save()` and `output()`.
 - Page margins like those of dompdf, with `dompdf_margins` in the configuration or `useDompdfMargins()`.
-- Fonts from the configuration or a directory, and images from the public directory.
+- Fonts from the configuration or a directory, and images from the public directory and the public storage.
 - Laravel 12 and 13.
 
 ### Changed
