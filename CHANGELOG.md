@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
 ### Added
 - The media type for `@media` rules, with `media` in the configuration, `setMediaType()` or the option `defaultMediaType`, which was ignored before. Use `screen` for templates written for dompdf.
 
