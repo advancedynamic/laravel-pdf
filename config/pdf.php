@@ -53,6 +53,10 @@ return [
         // also removes the margins of the page. For templates written for dompdf.
         'dompdf_margins' => env('PDF_DOMPDF_MARGINS', false),
 
+        // Media type for "@media" rules. Templates written for dompdf expect "screen",
+        // which ignores "@media print".
+        'media' => env('PDF_MEDIA_TYPE', 'print'),
+
         'font' => 'Helvetica',
         'font_size' => 12,
 

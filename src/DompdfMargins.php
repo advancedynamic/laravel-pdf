@@ -20,13 +20,20 @@ final class DompdfMargins
 
     /**
      * Add a rule with these margins to the HTML, if the page has others.
+     *
+     * @param string $media Media type of the document. Rules for others are not used.
      */
-    public static function apply(string $html): string
+    public static function apply(string $html, string $media = 'print'): string
     {
         if (preg_match_all('/<style\b[^>]*+>(.*?)<\/style/is', $html, $matches) < 1) {
             return $html;
         }
         $css = (string) preg_replace('/\/\*.*?\*\//s', '', implode("\n", $matches[1]));
+        $css = (string) preg_replace_callback(
+            '/@media\b([^{}]*+)\{((?:[^{}]++|\{[^{}]*+\})*+)\}/i',
+            static fn(array $match): string => self::isForMedia($match[1], $media) ? $match[2] : '',
+            $css,
+        );
 
         // "html" and ":root" win against "*", wherever they are.
         $margins = ['all' => '', 'root' => ''];
@@ -58,5 +65,22 @@ final class DompdfMargins
         }
 
         return "$html<style>$rules</style>";
+    }
+
+    /**
+     * Check media queries like the converter does: conditions only have a meaning for print.
+     */
+    private static function isForMedia(string $queries, string $media): bool
+    {
+        if (preg_match('/\bnot\b/i', $queries) === 1) {
+            return false;
+        }
+        foreach (explode(',', $queries) as $query) {
+            if (($media === 'print' || !str_contains($query, '(')) && preg_match("/\b(?:all|$media)\b/i", $query) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
